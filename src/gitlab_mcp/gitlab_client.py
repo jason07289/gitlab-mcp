@@ -51,28 +51,6 @@ class GitLabClient:
     def get_project(self, project: str) -> Any:
         return self._request("GET", f"/projects/{project}")
 
-    def list_issues(
-        self,
-        *,
-        project: str,
-        state: str | None,
-        assignee: str | None,
-        labels: str | None,
-        page: int,
-        per_page: int,
-    ) -> Any:
-        params = {
-            "state": state,
-            "assignee_username": assignee,
-            "labels": labels,
-            "page": page,
-            "per_page": per_page,
-        }
-        return self._request("GET", f"/projects/{project}/issues", _clean_params(params))
-
-    def get_issue(self, *, project: str, issue_iid: int) -> Any:
-        return self._request("GET", f"/projects/{project}/issues/{issue_iid}")
-
     def list_merge_requests(
         self,
         *,
@@ -80,6 +58,9 @@ class GitLabClient:
         state: str | None,
         source_branch: str | None,
         target_branch: str | None,
+        labels: str | None,
+        merged_after: str | None,
+        merged_before: str | None,
         page: int,
         per_page: int,
     ) -> Any:
@@ -87,6 +68,9 @@ class GitLabClient:
             "state": state,
             "source_branch": source_branch,
             "target_branch": target_branch,
+            "labels": labels,
+            "merged_after": merged_after,
+            "merged_before": merged_before,
             "page": page,
             "per_page": per_page,
         }
@@ -118,6 +102,63 @@ class GitLabClient:
 
     def get_pipeline(self, *, project: str, pipeline_id: int) -> Any:
         return self._request("GET", f"/projects/{project}/pipelines/{pipeline_id}")
+
+    def list_commits(
+        self,
+        *,
+        project: str,
+        ref_name: str | None,
+        since: str | None,
+        until: str | None,
+        path: str | None,
+        with_stats: bool,
+        page: int,
+        per_page: int,
+    ) -> Any:
+        params = {
+            "ref_name": ref_name,
+            "since": since,
+            "until": until,
+            "path": path,
+            "with_stats": with_stats,
+            "page": page,
+            "per_page": per_page,
+        }
+        return self._request("GET", f"/projects/{project}/repository/commits", _clean_params(params))
+
+    def get_commit(self, *, project: str, sha: str, stats: bool | None = None) -> Any:
+        return self._request(
+            "GET",
+            f"/projects/{project}/repository/commits/{sha}",
+            _clean_params({"stats": stats}),
+        )
+
+    def compare_commits(
+        self,
+        *,
+        project: str,
+        from_ref: str,
+        to_ref: str,
+        straight: bool | None = None,
+    ) -> Any:
+        return self._request(
+            "GET",
+            f"/projects/{project}/repository/compare",
+            _clean_params({"from": from_ref, "to": to_ref, "straight": straight}),
+        )
+
+    def list_tags(self, *, project: str, page: int = 1, per_page: int = 100) -> Any:
+        return self._request(
+            "GET",
+            f"/projects/{project}/repository/tags",
+            _clean_params({"page": page, "per_page": per_page}),
+        )
+
+    def list_merge_request_commits(self, *, project: str, mr_iid: int) -> Any:
+        return self._request("GET", f"/projects/{project}/merge_requests/{mr_iid}/commits")
+
+    def get_merge_request_changes(self, *, project: str, mr_iid: int) -> Any:
+        return self._request("GET", f"/projects/{project}/merge_requests/{mr_iid}/changes")
 
 
 def _clean_params(params: dict[str, Any]) -> dict[str, Any]:
