@@ -14,17 +14,32 @@ class GitLabClient:
         self,
         *,
         base_url: str,
-        token: str,
+        token: str = "",
+        username: str = "",
+        password: str = "",
         timeout_seconds: float = 15.0,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout_seconds = timeout_seconds
+        user = (username or "").strip()
+        pwd = password or ""
+        has_basic = bool(user) and bool(pwd)
+        incomplete_basic = (bool(user) or bool(pwd)) and not has_basic
+        if incomplete_basic and not token:
+            raise GitLabClientError(
+                "Set both GITLAB_USERNAME and GITLAB_PASSWORD for HTTP Basic auth, "
+                "or set GITLAB_TOKEN for PRIVATE-TOKEN auth."
+            )
         headers = {"Accept": "application/json"}
-        if token:
+        auth: tuple[str, str] | None = None
+        if has_basic:
+            auth = (user, pwd)
+        elif token:
             headers["PRIVATE-TOKEN"] = token
         self._client = httpx.Client(
             base_url=f"{self.base_url}/api/v4",
             headers=headers,
+            auth=auth,
             timeout=self.timeout_seconds,
         )
 

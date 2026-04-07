@@ -27,6 +27,8 @@ settings = Settings.from_env()
 client = GitLabClient(
     base_url=settings.gitlab_base_url,
     token=settings.gitlab_token,
+    username=settings.gitlab_username,
+    password=settings.gitlab_password,
     timeout_seconds=settings.request_timeout_seconds,
 )
 
@@ -553,7 +555,13 @@ def _is_internal_only(title: str, labels: list[str]) -> bool:
 
 
 def run() -> None:
-    mcp.run()
+    transport = settings.mcp_transport
+    if transport == "http":
+        mcp.run(transport="http", host=settings.mcp_host, port=settings.mcp_port)
+    elif transport == "sse":
+        mcp.run(transport="sse", host=settings.mcp_host, port=settings.mcp_port)
+    else:
+        mcp.run()
 
 
 with suppress(Exception):

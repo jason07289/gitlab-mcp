@@ -22,7 +22,7 @@ GitLab 16.x용 **Read-only** FastMCP 서버. 프로젝트·MR·파이프라인·
 
 ## Requirements
 - Python 3.11+
-- GitLab Personal Access Token (`read_api` 권장)
+- GitLab 인증: **Personal Access Token** (`GITLAB_TOKEN`, `read_api` 권장) 또는 **HTTP Basic** (`GITLAB_USERNAME` + `GITLAB_PASSWORD`)
 
 ## Install
 ```bash
@@ -32,30 +32,77 @@ pip install -e .
 ```
 
 ## Configuration
-Environment variables:
-- `GITLAB_BASE_URL` (default: `https://gitlab.com`)
-- `GITLAB_TOKEN` (required for private resources)
-- `GITLAB_TIMEOUT_SECONDS` (default: `15`)
-- `GITLAB_DEFAULT_PER_PAGE` (default: `20`)
-- `GITLAB_MAX_PER_PAGE` (default: `100`)
+GitLab REST API 인증은 다음 중 **하나**를 씁니다.
 
-Example:
-```bash
-export GITLAB_BASE_URL="https://gitlab.example.com"
-export GITLAB_TOKEN="<your_pat>"
-```
+1. **`GITLAB_TOKEN`** — Personal Access Token. GitLab → **Preferences** → **Access Tokens**에서 발급, `read_api` 스코프 권장.
+2. **`GITLAB_USERNAME` + `GITLAB_PASSWORD`** — HTTP Basic. 비밀번호 자리에는 계정 비밀번호 대신 **PAT를 넣는 방식**(GitLab 문서 허용)도 가능합니다.
 
-## Run
+**우선순위:** `GITLAB_USERNAME`과 `GITLAB_PASSWORD`가 **둘 다** 비어 있지 않으면 HTTP Basic만 사용하고, 그렇지 않으면 `GITLAB_TOKEN`의 `PRIVATE-TOKEN` 헤더를 사용합니다. 둘 다 없으면 인증 없이 공개 리소스만 호출합니다.
+
+**참고:** GitLab.com에서 **2FA**가 켜진 계정은 일반 계정 비밀번호로 API가 거절되는 경우가 많습니다. 그때는 PAT(또는 OAuth)를 사용하세요. 셀프호스팅·2FA 없음 환경에서는 Basic이 동작할 수 있습니다.
+
+`GITLAB_USERNAME`만 넣거나 `GITLAB_PASSWORD`만 넣은 채 `GITLAB_TOKEN`도 없으면 서버가 시작 시 오류를 냅니다.
+
+설정은 **프로세스 환경 변수**로 넣습니다 (`export …` / Docker `environment` / 호스트에서 `docker compose` 실행 시 셸에 `export`한 값이 `${VAR}` 로 전달).
+
+| 변수 | 설명 |
+|------|------|
+| `GITLAB_BASE_URL` | GitLab 베이스 URL (기본: `https://gitlab.com`) |
+| `GITLAB_TOKEN` | Personal Access Token (`PRIVATE-TOKEN` 헤더; Basic 미사용 시) |
+| `GITLAB_USERNAME` | HTTP Basic 사용자명 (비밀번호와 함께 사용) |
+| `GITLAB_PASSWORD` | HTTP Basic 비밀번호 또는 PAT |
+| `GITLAB_TIMEOUT_SECONDS` | API 타임아웃 초 (기본: `15`) |
+| `GITLAB_DEFAULT_PER_PAGE` | 기본 페이지 크기 (기본: `20`) |
+| `GITLAB_MAX_PER_PAGE` | 페이지 상한 (기본: `100`) |
+| `MCP_TRANSPORT` | `stdio`(기본) \| `http`(Streamable HTTP) \| `sse` |
+| `MCP_HOST` | HTTP/SSE 바인드 주소 (기본: `127.0.0.1`) |
+| `MCP_PORT` | HTTP/SSE 포트 (기본: `8000`) |
+
+## Run (stdio, 로컬 기본)
 ```bash
 gitlab-mcp
 ```
 
+## Run (Streamable HTTP, 로컬)
+터미널에서 MCP 엔드포인트는 **`http://<MCP_HOST>:<MCP_PORT>/mcp`** 입니다 (예: `http://127.0.0.1:8000/mcp`).
+
+```bash
+export MCP_TRANSPORT=http MCP_HOST=127.0.0.1 MCP_PORT=8000
+export GITLAB_BASE_URL="https://gitlab.example.com"
+export GITLAB_TOKEN="<your_pat>"
+gitlab-mcp
+```
+
+## Run (Docker)
+이미지는 HTTP(Streamable)로 뜨도록 되어 있습니다. 호스트에서 시크릿을 넣고 실행하려면 예를 들어:
+
+```bash
+export GITLAB_BASE_URL="https://gitlab.example.com"
+export GITLAB_TOKEN="<your_pat>"
+docker compose up --build
+```
+
+MCP URL은 **`http://<호스트>:<MCP_PORT>/mcp`** (기본 포트 `8000`) 입니다. 포트는 `MCP_PORT` 로 바꿀 수 있습니다.
+
 ## Cursor MCP config example
+
+**stdio** (로컬에서 프로세스로 실행):
 ```json
 {
   "mcpServers": {
     "gitlab-mcp-local": {
       "command": "gitlab-mcp"
+    }
+  }
+}
+```
+
+**Streamable HTTP** (서버를 띄운 뒤 URL로 연결 — Cursor가 원격 MCP URL을 지원하는 경우):
+```json
+{
+  "mcpServers": {
+    "gitlab-mcp-http": {
+      "url": "http://127.0.0.1:8000/mcp"
     }
   }
 }
