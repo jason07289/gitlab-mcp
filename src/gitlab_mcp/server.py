@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from contextlib import suppress
-from typing import Any
+from typing import Any, Literal
 
 from fastmcp import FastMCP
 from pydantic import ValidationError
@@ -9,17 +9,29 @@ from pydantic import ValidationError
 from gitlab_mcp.config import Settings
 from gitlab_mcp.gitlab_client import GitLabClient, GitLabClientError
 from gitlab_mcp.schemas import (
+    AssignRunnerToProjectInput,
     CompareCommitsInput,
+    CreateRunnerWithRegistrationTokenInput,
     GenerateReleaseNotesInput,
     GetCommitInput,
     GetMergeRequestInput,
     GetPipelineInput,
     GetProjectInput,
+    GetRunnerInput,
     ListCommitsInput,
+    ListGroupRunnersInput,
     ListMergeRequestsInput,
     ListPipelinesInput,
+    ListProjectRunnersInput,
     ListProjectsInput,
+    ListRunnerJobsInput,
+    ListRunnersInput,
+    ResetGroupRunnerRegistrationTokenInput,
+    RunnerAuthenticationTokenInput,
     SummarizeBugfixContributionInput,
+    UnassignRunnerFromProjectInput,
+    UpdateRunnerInput,
+    VerifyRunnerInput,
 )
 
 mcp = FastMCP(name="gitlab-mcp")
@@ -265,6 +277,468 @@ def compare_commits(
                 straight=params.straight,
             )
         )
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def list_runners(
+    scope: str | None = None,
+    runner_type: str | None = None,
+    status: str | None = None,
+    paused: bool | None = None,
+    tag_list: str | list[str] | None = None,
+    version_prefix: str | None = None,
+    page: int = 1,
+    per_page: int = 20,
+) -> dict[str, Any]:
+    """List runners available to the current user (GET /runners)."""
+    try:
+        params = ListRunnersInput(
+            scope=scope,
+            runner_type=runner_type,
+            status=status,
+            paused=paused,
+            tag_list=tag_list,
+            version_prefix=version_prefix,
+            page=page,
+            per_page=per_page,
+        )
+        return _ok(
+            client.list_runners(
+                scope=params.scope,
+                runner_type=params.runner_type,
+                status=params.status,
+                paused=params.paused,
+                tag_list=params.tag_list,
+                version_prefix=params.version_prefix,
+                page=params.page,
+                per_page=params.per_page,
+            )
+        )
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def list_all_runners(
+    scope: str | None = None,
+    runner_type: str | None = None,
+    status: str | None = None,
+    paused: bool | None = None,
+    tag_list: str | list[str] | None = None,
+    version_prefix: str | None = None,
+    page: int = 1,
+    per_page: int = 20,
+) -> dict[str, Any]:
+    """List all runners on the instance (GET /runners/all). Requires admin or auditor."""
+    try:
+        params = ListRunnersInput(
+            scope=scope,
+            runner_type=runner_type,
+            status=status,
+            paused=paused,
+            tag_list=tag_list,
+            version_prefix=version_prefix,
+            page=page,
+            per_page=per_page,
+        )
+        return _ok(
+            client.list_all_runners(
+                scope=params.scope,
+                runner_type=params.runner_type,
+                status=params.status,
+                paused=params.paused,
+                tag_list=params.tag_list,
+                version_prefix=params.version_prefix,
+                page=params.page,
+                per_page=params.per_page,
+            )
+        )
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def get_runner(runner_id: int) -> dict[str, Any]:
+    """Get details for a runner by ID (GET /runners/:id)."""
+    try:
+        params = GetRunnerInput(runner_id=runner_id)
+        return _ok(client.get_runner(runner_id=params.runner_id))
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def update_runner(
+    runner_id: int,
+    description: str | None = None,
+    paused: bool | None = None,
+    active: bool | None = None,
+    tag_list: str | list[str] | None = None,
+    run_untagged: bool | None = None,
+    locked: bool | None = None,
+    access_level: str | None = None,
+    maximum_timeout: int | None = None,
+    maintenance_note: str | None = None,
+) -> dict[str, Any]:
+    """Update runner settings (PUT /runners/:id). Prefer paused over active."""
+    try:
+        params = UpdateRunnerInput(
+            runner_id=runner_id,
+            description=description,
+            paused=paused,
+            active=active,
+            tag_list=tag_list,
+            run_untagged=run_untagged,
+            locked=locked,
+            access_level=access_level,
+            maximum_timeout=maximum_timeout,
+            maintenance_note=maintenance_note,
+        )
+        return _ok(
+            client.update_runner(
+                runner_id=params.runner_id,
+                description=params.description,
+                paused=params.paused,
+                active=params.active,
+                tag_list=params.tag_list,
+                run_untagged=params.run_untagged,
+                locked=params.locked,
+                access_level=params.access_level,
+                maximum_timeout=params.maximum_timeout,
+                maintenance_note=params.maintenance_note,
+            )
+        )
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def delete_runner(runner_id: int) -> dict[str, Any]:
+    """Delete a runner by ID (DELETE /runners/:id)."""
+    try:
+        params = GetRunnerInput(runner_id=runner_id)
+        return _ok(client.delete_runner(runner_id=params.runner_id))
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def list_runner_jobs(
+    runner_id: int,
+    system_id: str | None = None,
+    status: str | None = None,
+    order_by: str | None = None,
+    sort: Literal["asc", "desc"] | None = None,
+    page: int = 1,
+    per_page: int = 20,
+) -> dict[str, Any]:
+    """List jobs processed by a runner (GET /runners/:id/jobs)."""
+    try:
+        params = ListRunnerJobsInput(
+            runner_id=runner_id,
+            system_id=system_id,
+            status=status,
+            order_by=order_by,
+            sort=sort,
+            page=page,
+            per_page=per_page,
+        )
+        return _ok(
+            client.list_runner_jobs(
+                runner_id=params.runner_id,
+                system_id=params.system_id,
+                status=params.status,
+                order_by=params.order_by,
+                sort=params.sort,
+                page=params.page,
+                per_page=params.per_page,
+            )
+        )
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def list_runner_managers(runner_id: int) -> dict[str, Any]:
+    """List runner managers (version, platform, system_id) for a runner (GET /runners/:id/managers)."""
+    try:
+        params = GetRunnerInput(runner_id=runner_id)
+        return _ok(client.list_runner_managers(runner_id=params.runner_id))
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def list_project_runners(
+    project: str,
+    scope: str | None = None,
+    runner_type: str | None = None,
+    status: str | None = None,
+    paused: bool | None = None,
+    tag_list: str | list[str] | None = None,
+    version_prefix: str | None = None,
+    page: int = 1,
+    per_page: int = 20,
+) -> dict[str, Any]:
+    """List runners available to a project (GET /projects/:id/runners)."""
+    try:
+        params = ListProjectRunnersInput(
+            project=project,
+            scope=scope,
+            runner_type=runner_type,
+            status=status,
+            paused=paused,
+            tag_list=tag_list,
+            version_prefix=version_prefix,
+            page=page,
+            per_page=per_page,
+        )
+        return _ok(
+            client.list_project_runners(
+                project=params.project,
+                scope=params.scope,
+                runner_type=params.runner_type,
+                status=params.status,
+                paused=params.paused,
+                tag_list=params.tag_list,
+                version_prefix=params.version_prefix,
+                page=params.page,
+                per_page=params.per_page,
+            )
+        )
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def assign_runner_to_project(project: str, runner_id: int) -> dict[str, Any]:
+    """Assign a project runner to a project (POST /projects/:id/runners)."""
+    try:
+        params = AssignRunnerToProjectInput(project=project, runner_id=runner_id)
+        return _ok(client.assign_runner_to_project(project=params.project, runner_id=params.runner_id))
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def unassign_runner_from_project(project: str, runner_id: int) -> dict[str, Any]:
+    """Unassign a runner from a project (DELETE /projects/:id/runners/:runner_id)."""
+    try:
+        params = UnassignRunnerFromProjectInput(project=project, runner_id=runner_id)
+        return _ok(client.unassign_runner_from_project(project=params.project, runner_id=params.runner_id))
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def list_group_runners(
+    group_id: int,
+    runner_type: str | None = None,
+    status: str | None = None,
+    paused: bool | None = None,
+    tag_list: str | list[str] | None = None,
+    version_prefix: str | None = None,
+    page: int = 1,
+    per_page: int = 20,
+) -> dict[str, Any]:
+    """List runners for a group (GET /groups/:id/runners)."""
+    try:
+        params = ListGroupRunnersInput(
+            group_id=group_id,
+            runner_type=runner_type,
+            status=status,
+            paused=paused,
+            tag_list=tag_list,
+            version_prefix=version_prefix,
+            page=page,
+            per_page=per_page,
+        )
+        return _ok(
+            client.list_group_runners(
+                group_id=params.group_id,
+                runner_type=params.runner_type,
+                status=params.status,
+                paused=params.paused,
+                tag_list=params.tag_list,
+                version_prefix=params.version_prefix,
+                page=params.page,
+                per_page=params.per_page,
+            )
+        )
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def create_runner_with_registration_token(
+    registration_token: str,
+    description: str | None = None,
+    paused: bool | None = None,
+    active: bool | None = None,
+    locked: bool | None = None,
+    run_untagged: bool | None = None,
+    tag_list: str | list[str] | None = None,
+    access_level: str | None = None,
+    maximum_timeout: int | None = None,
+    maintenance_note: str | None = None,
+    maintainer_note: str | None = None,
+) -> dict[str, Any]:
+    """Register a runner with a registration token (POST /runners). May return 410 if legacy registration is disabled."""
+    try:
+        params = CreateRunnerWithRegistrationTokenInput(
+            registration_token=registration_token,
+            description=description,
+            paused=paused,
+            active=active,
+            locked=locked,
+            run_untagged=run_untagged,
+            tag_list=tag_list,
+            access_level=access_level,
+            maximum_timeout=maximum_timeout,
+            maintenance_note=maintenance_note,
+            maintainer_note=maintainer_note,
+        )
+        return _ok(
+            client.create_runner_with_registration_token(
+                registration_token=params.registration_token,
+                description=params.description,
+                paused=params.paused,
+                active=params.active,
+                locked=params.locked,
+                run_untagged=params.run_untagged,
+                tag_list=params.tag_list,
+                access_level=params.access_level,
+                maximum_timeout=params.maximum_timeout,
+                maintenance_note=params.maintenance_note,
+                maintainer_note=params.maintainer_note,
+            )
+        )
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def delete_runner_by_authentication_token(authentication_token: str) -> dict[str, Any]:
+    """Delete a runner using its authentication token (DELETE /runners with token). Does not use PRIVATE-TOKEN."""
+    try:
+        params = RunnerAuthenticationTokenInput(authentication_token=authentication_token)
+        return _ok(client.delete_runner_by_authentication_token(authentication_token=params.authentication_token))
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def verify_runner_authentication(
+    authentication_token: str,
+    system_id: str | None = None,
+) -> dict[str, Any]:
+    """Verify runner credentials (POST /runners/verify). Uses the runner token only, not PRIVATE-TOKEN."""
+    try:
+        params = VerifyRunnerInput(authentication_token=authentication_token, system_id=system_id)
+        return _ok(
+            client.verify_runner_authentication(
+                authentication_token=params.authentication_token,
+                system_id=params.system_id,
+            )
+        )
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def reset_instance_runner_registration_token() -> dict[str, Any]:
+    """Reset the instance runner registration token (admin)."""
+    try:
+        return _ok(client.reset_instance_runner_registration_token())
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def reset_project_runner_registration_token(project: str) -> dict[str, Any]:
+    """Reset a project's runner registration token."""
+    try:
+        return _ok(client.reset_project_runner_registration_token(project=project))
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def reset_group_runner_registration_token(group_id: int) -> dict[str, Any]:
+    """Reset a group's runner registration token."""
+    try:
+        params = ResetGroupRunnerRegistrationTokenInput(group_id=group_id)
+        return _ok(client.reset_group_runner_registration_token(group_id=params.group_id))
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def reset_runner_authentication_token_by_runner_id(runner_id: int) -> dict[str, Any]:
+    """Reset a runner authentication token using the runner ID and PRIVATE-TOKEN (POST /runners/:id/reset_authentication_token)."""
+    try:
+        params = GetRunnerInput(runner_id=runner_id)
+        return _ok(client.reset_runner_authentication_token_by_runner_id(runner_id=params.runner_id))
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def reset_runner_authentication_token_by_current_token(authentication_token: str) -> dict[str, Any]:
+    """Reset a runner authentication token using the current token (POST /runners/reset_authentication_token)."""
+    try:
+        params = RunnerAuthenticationTokenInput(authentication_token=authentication_token)
+        return _ok(
+            client.reset_runner_authentication_token_by_current_token(authentication_token=params.authentication_token)
+        )
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def get_runner_job_router_discovery(authentication_token: str) -> dict[str, Any]:
+    """Job Router discovery (GET /runners/router/discovery) using Runner-Token header."""
+    try:
+        params = RunnerAuthenticationTokenInput(authentication_token=authentication_token)
+        return _ok(client.get_runner_job_router_discovery(authentication_token=params.authentication_token))
     except ValidationError as exc:
         return _error(str(exc), error_type="validation_error")
     except GitLabClientError as exc:

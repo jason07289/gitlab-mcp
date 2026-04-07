@@ -96,3 +96,108 @@ class GenerateReleaseNotesInput(ProjectRefInput):
         default=False,
         description="If false, merge commits are listed in excluded_commits only",
     )
+
+
+# --- Runners API (https://docs.gitlab.com/api/runners/) ---
+
+
+class ListRunnersInput(PaginationInput):
+    scope: str | None = None
+    runner_type: str | None = Field(
+        default=None,
+        description="instance_type, group_type, or project_type",
+    )
+    status: str | None = None
+    paused: bool | None = None
+    tag_list: str | list[str] | None = Field(
+        default=None,
+        description="Tags as comma-separated string or list",
+    )
+    version_prefix: str | None = None
+
+
+class GetRunnerInput(BaseModel):
+    runner_id: int = Field(ge=1)
+
+
+class UpdateRunnerInput(GetRunnerInput):
+    description: str | None = None
+    paused: bool | None = None
+    active: bool | None = Field(
+        default=None,
+        description="Deprecated in GitLab API; prefer paused",
+    )
+    tag_list: str | list[str] | None = None
+    run_untagged: bool | None = None
+    locked: bool | None = None
+    access_level: str | None = Field(
+        default=None,
+        description="not_protected or ref_protected",
+    )
+    maximum_timeout: int | None = None
+    maintenance_note: str | None = None
+
+
+class ListRunnerJobsInput(GetRunnerInput, PaginationInput):
+    system_id: str | None = None
+    status: str | None = Field(
+        default=None,
+        description="running, success, failed, or canceled",
+    )
+    order_by: str | None = Field(default=None, description="id")
+    sort: Literal["asc", "desc"] | None = None
+
+
+class ListProjectRunnersInput(ProjectRefInput, PaginationInput):
+    scope: str | None = None
+    runner_type: str | None = None
+    status: str | None = None
+    paused: bool | None = None
+    tag_list: str | list[str] | None = None
+    version_prefix: str | None = None
+
+
+class AssignRunnerToProjectInput(ProjectRefInput):
+    runner_id: int = Field(ge=1)
+
+
+class UnassignRunnerFromProjectInput(AssignRunnerToProjectInput):
+    pass
+
+
+class ListGroupRunnersInput(PaginationInput):
+    group_id: int = Field(ge=1)
+    runner_type: str | None = None
+    status: str | None = None
+    paused: bool | None = None
+    tag_list: str | list[str] | None = None
+    version_prefix: str | None = None
+
+
+class CreateRunnerWithRegistrationTokenInput(BaseModel):
+    registration_token: str = Field(min_length=1)
+    description: str | None = None
+    paused: bool | None = None
+    active: bool | None = None
+    locked: bool | None = None
+    run_untagged: bool | None = None
+    tag_list: str | list[str] | None = None
+    access_level: str | None = None
+    maximum_timeout: int | None = None
+    maintenance_note: str | None = None
+    maintainer_note: str | None = None
+
+
+class RunnerAuthenticationTokenInput(BaseModel):
+    authentication_token: str = Field(min_length=1)
+
+
+class VerifyRunnerInput(RunnerAuthenticationTokenInput):
+    system_id: str | None = Field(
+        default=None,
+        description="Required if the token starts with glrt-",
+    )
+
+
+class ResetGroupRunnerRegistrationTokenInput(BaseModel):
+    group_id: int = Field(ge=1)

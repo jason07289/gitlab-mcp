@@ -217,6 +217,26 @@ def test_generate_release_notes_success(fake_client: SimpleNamespace) -> None:
     assert len(result["data"]["excluded_commits"]) == 2
 
 
+def test_list_runners_success(fake_client: SimpleNamespace) -> None:
+    expected = [{"id": 1, "description": "r1"}]
+    fake_client.list_runners = lambda **_: expected
+
+    result = server.list_runners(page=1, per_page=20)
+
+    assert result["ok"] is True
+    assert result["data"] == expected
+
+
+def test_verify_runner_authentication_success(fake_client: SimpleNamespace) -> None:
+    expected = {"id": 99, "token": "glrt-abc"}
+    fake_client.verify_runner_authentication = lambda **_: expected
+
+    result = server.verify_runner_authentication(authentication_token="glrt-secret")
+
+    assert result["ok"] is True
+    assert result["data"] == expected
+
+
 def test_tool_maps_gitlab_client_error(fake_client: SimpleNamespace) -> None:
     def _raise_error(**_):
         raise GitLabClientError("boom")
