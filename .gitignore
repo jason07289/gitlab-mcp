@@ -2,3 +2,10 @@
 .venv
 __pycache__/
 *.py[cod]
+docker-compose.yml
+
+# Kubernetes local secret (use secret.yaml.example)
+k8s/secret.yaml
+
+# Docker image export (docker save)
+gitlab-mcp-image.tar

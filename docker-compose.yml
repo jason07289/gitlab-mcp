@@ -1,5 +1,8 @@
+name: gitlab-mcp
+
 services:
   gitlab-mcp:
+    container_name: gitlab-mcp
     build: .
     ports:
       - "${MCP_PORT:-9090}:${MCP_PORT:-9090}"
@@ -7,10 +10,11 @@ services:
       MCP_TRANSPORT: http
       MCP_HOST: "0.0.0.0"
       MCP_PORT: ${MCP_PORT:-9090}
-      GITLAB_BASE_URL: ${GITLAB_BASE_URL:-http://211.197.235.102/gitlab/}
-      GITLAB_TOKEN: ${GITLAB_TOKEN:-glpat-Riz4xzybhxUGW5jpggmP}
-      GITLAB_USERNAME: ${GITLAB_USERNAME:-jaeh0728}
-      GITLAB_PASSWORD: ${GITLAB_PASSWORD:-hw1077016!}
+      GITLAB_BASE_URL: ${GITLAB_BASE_URL:-http://211.197.235.102/gitlab}
+      # PAT: GITLAB_TOKEN만 설정하고 USERNAME/PASSWORD는 비워 두세요 (둘 다 있으면 Basic이 우선).
+      GITLAB_TOKEN: ${GITLAB_TOKEN}
+      # GITLAB_USERNAME: ${GITLAB_USERNAME:-}
+      # GITLAB_PASSWORD: ${GITLAB_PASSWORD:-}
       GITLAB_TIMEOUT_SECONDS: ${GITLAB_TIMEOUT_SECONDS:-15}
       GITLAB_DEFAULT_PER_PAGE: ${GITLAB_DEFAULT_PER_PAGE:-20}
       GITLAB_MAX_PER_PAGE: ${GITLAB_MAX_PER_PAGE:-100}
