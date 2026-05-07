@@ -248,3 +248,15 @@ def test_tool_maps_gitlab_client_error(fake_client: SimpleNamespace) -> None:
     assert result["ok"] is False
     assert result["error"]["type"] == "gitlab_api_error"
     assert "boom" in result["error"]["message"]
+
+
+def test_get_gitlab_connection_info() -> None:
+    result = server.get_gitlab_connection_info()
+    assert result["ok"] is True
+    data = result["data"]
+    assert data["gitlab_base_url"]
+    assert data["gitlab_api_v4_url"] == f"{data['gitlab_base_url']}/api/v4"
+    assert data["auth_mode"] in ("http_basic", "private_token", "none")
+    assert data["mcp_transport"]
+    assert data["mcp_bind_host"]
+    assert isinstance(data["mcp_port"], int)

@@ -18,14 +18,16 @@ class ListProjectsInput(PaginationInput):
 
 class ProjectRefInput(BaseModel):
     project: str = Field(
-        description="GitLab project id or URL-encoded path, e.g. 'group%2Frepo' or '123'"
+        description="Project id, path_with_namespace (e.g. 'group/sub/repo'), encoded path, or project web URL."
     )
 
 
 class GetProjectInput(BaseModel):
     project_id: int | None = None
     project_path: str | None = Field(
-        default=None, description="URL-encoded path, e.g. 'group%2Frepo'"
+        default=None,
+        description="Namespace path with slashes (e.g. 'group/sub/repo'), URL-encoded path, "
+        "or the project's web URL under GITLAB_BASE_URL.",
     )
 
 

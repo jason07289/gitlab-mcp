@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from contextlib import suppress
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 from fastmcp import FastMCP
 from pydantic import ValidationError
@@ -61,6 +62,38 @@ def _resolve_project(project_id: int | None, project_path: str | None) -> str:
     return str(project_id) if project_id is not None else str(project_path)
 
 
+def _gitlab_connection_info_payload() -> dict[str, Any]:
+    """Non-secret snapshot of GitLab + MCP bind settings (from process env)."""
+    base = settings.gitlab_base_url.rstrip("/")
+    parsed = urlparse(settings.gitlab_base_url)
+    path_prefix = (parsed.path or "").rstrip("/")
+    has_basic = bool((settings.gitlab_username or "").strip()) and bool(settings.gitlab_password or "")
+    if has_basic:
+        auth_mode: Literal["http_basic", "private_token", "none"] = "http_basic"
+    elif (settings.gitlab_token or "").strip():
+        auth_mode = "private_token"
+    else:
+        auth_mode = "none"
+    return {
+        "gitlab_base_url": base,
+        "gitlab_scheme": parsed.scheme if parsed.scheme else None,
+        "gitlab_host": parsed.hostname,
+        "gitlab_netloc": parsed.netloc or None,
+        "gitlab_path_prefix": path_prefix if path_prefix else None,
+        "gitlab_api_v4_url": f"{base}/api/v4",
+        "auth_mode": auth_mode,
+        "mcp_transport": settings.mcp_transport,
+        "mcp_bind_host": settings.mcp_host,
+        "mcp_port": settings.mcp_port,
+    }
+
+
+@mcp.tool()
+def get_gitlab_connection_info() -> dict[str, Any]:
+    """Report which GitLab host/base URL this MCP is configured to use (from env), plus API v4 URL, auth mode, and MCP server bind settings. Does not expose tokens or passwords."""
+    return _ok(_gitlab_connection_info_payload())
+
+
 @mcp.tool()
 def list_projects(
     search: str | None = None,
@@ -95,7 +128,7 @@ def list_projects(
 
 @mcp.tool()
 def get_project(project_id: int | None = None, project_path: str | None = None) -> dict[str, Any]:
-    """Get project details by id or URL-encoded path."""
+    """Get project details by id, path_with_namespace, or project web URL (same host as GITLAB_BASE_URL)."""
     try:
         params = GetProjectInput(project_id=project_id, project_path=project_path)
         project = _resolve_project(params.project_id, params.project_path)

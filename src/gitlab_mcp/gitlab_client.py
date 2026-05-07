@@ -1,12 +1,67 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote, unquote, urlparse
 
 import httpx
 
 
 class GitLabClientError(RuntimeError):
     """Raised when GitLab API calls fail."""
+
+
+def _gitlab_project_ref(project: str) -> str:
+    """Normalize project for /projects/:id path segment (numeric id or URL-encoded path)."""
+    p = (project or "").strip()
+    if not p:
+        return p
+    if p.isdigit():
+        return p
+    if "%2f" in p.lower():
+        return p
+    if "/" in p:
+        return quote(p, safe="")
+    return p
+
+
+def _project_path_from_gitlab_web_url(web_url: str, gitlab_base_url: str) -> str | None:
+    """If web_url is a project page under gitlab_base_url, return path_with_namespace (slashes)."""
+    w = web_url.strip()
+    if not w.lower().startswith(("http://", "https://")):
+        return None
+    pu, pb = urlparse(w), urlparse(gitlab_base_url.strip().rstrip("/"))
+    if not pu.netloc or not pb.netloc:
+        return None
+    if pu.netloc.lower() != pb.netloc.lower():
+        return None
+    base_path = (pb.path or "").rstrip("/")
+    full_path = (pu.path or "").rstrip("/")
+    if base_path:
+        if full_path == base_path:
+            return None
+        if not full_path.startswith(base_path + "/"):
+            return None
+        rel = full_path[len(base_path) :].lstrip("/")
+    else:
+        rel = full_path.lstrip("/")
+    if not rel:
+        return None
+    if "/-/" in rel:
+        rel = rel.split("/-/")[0]
+    if rel.endswith(".git"):
+        rel = rel[:-4]
+    return unquote(rel)
+
+
+def _normalize_project_ref(project: str, gitlab_base_url: str) -> str:
+    """Strip leading/trailing space; map browser project URLs to namespace path when possible."""
+    p = (project or "").strip()
+    if not p:
+        return p
+    extracted = _project_path_from_gitlab_web_url(p, gitlab_base_url)
+    if extracted is not None:
+        return extracted
+    return p
 
 
 class GitLabClient:
@@ -53,9 +108,19 @@ class GitLabClient:
         self._client.close()
         self._runner_only_client.close()
 
+    def _project_ref(self, project: str) -> str:
+        """URL-encoded segment for /projects/:ref (accepts id, path, or browser project URL)."""
+        return _gitlab_project_ref(_normalize_project_ref(project, self.base_url))
+
     def _parse_response(self, response: httpx.Response, path: str) -> Any:
         if response.status_code >= 400:
             message = f"GitLab API error {response.status_code} for {path}: {response.text}"
+            if response.status_code == 404 and path.startswith("/projects/"):
+                message += (
+                    " Hint: Numeric project id is per-instance (use the id from this GitLab's UI "
+                    "or list_projects search). For path, use exact path_with_namespace, or paste "
+                    "the project web URL. Private projects without access often return 404."
+                )
             raise GitLabClientError(message)
         if response.status_code == 204 or not response.content:
             return None
@@ -108,7 +173,7 @@ class GitLabClient:
         return self._request("GET", "/projects", _clean_params(params))
 
     def get_project(self, project: str) -> Any:
-        return self._request("GET", f"/projects/{project}")
+        return self._request("GET", f"/projects/{self._project_ref(project)}")
 
     def list_merge_requests(
         self,
@@ -135,12 +200,12 @@ class GitLabClient:
         }
         return self._request(
             "GET",
-            f"/projects/{project}/merge_requests",
+            f"/projects/{self._project_ref(project)}/merge_requests",
             _clean_params(params),
         )
 
     def get_merge_request(self, *, project: str, mr_iid: int) -> Any:
-        return self._request("GET", f"/projects/{project}/merge_requests/{mr_iid}")
+        return self._request("GET", f"/projects/{self._project_ref(project)}/merge_requests/{mr_iid}")
 
     def list_pipelines(
         self,
@@ -157,10 +222,10 @@ class GitLabClient:
             "page": page,
             "per_page": per_page,
         }
-        return self._request("GET", f"/projects/{project}/pipelines", _clean_params(params))
+        return self._request("GET", f"/projects/{self._project_ref(project)}/pipelines", _clean_params(params))
 
     def get_pipeline(self, *, project: str, pipeline_id: int) -> Any:
-        return self._request("GET", f"/projects/{project}/pipelines/{pipeline_id}")
+        return self._request("GET", f"/projects/{self._project_ref(project)}/pipelines/{pipeline_id}")
 
     def list_commits(
         self,
@@ -183,12 +248,12 @@ class GitLabClient:
             "page": page,
             "per_page": per_page,
         }
-        return self._request("GET", f"/projects/{project}/repository/commits", _clean_params(params))
+        return self._request("GET", f"/projects/{self._project_ref(project)}/repository/commits", _clean_params(params))
 
     def get_commit(self, *, project: str, sha: str, stats: bool | None = None) -> Any:
         return self._request(
             "GET",
-            f"/projects/{project}/repository/commits/{sha}",
+            f"/projects/{self._project_ref(project)}/repository/commits/{sha}",
             _clean_params({"stats": stats}),
         )
 
@@ -202,22 +267,22 @@ class GitLabClient:
     ) -> Any:
         return self._request(
             "GET",
-            f"/projects/{project}/repository/compare",
+            f"/projects/{self._project_ref(project)}/repository/compare",
             _clean_params({"from": from_ref, "to": to_ref, "straight": straight}),
         )
 
     def list_tags(self, *, project: str, page: int = 1, per_page: int = 100) -> Any:
         return self._request(
             "GET",
-            f"/projects/{project}/repository/tags",
+            f"/projects/{self._project_ref(project)}/repository/tags",
             _clean_params({"page": page, "per_page": per_page}),
         )
 
     def list_merge_request_commits(self, *, project: str, mr_iid: int) -> Any:
-        return self._request("GET", f"/projects/{project}/merge_requests/{mr_iid}/commits")
+        return self._request("GET", f"/projects/{self._project_ref(project)}/merge_requests/{mr_iid}/commits")
 
     def get_merge_request_changes(self, *, project: str, mr_iid: int) -> Any:
-        return self._request("GET", f"/projects/{project}/merge_requests/{mr_iid}/changes")
+        return self._request("GET", f"/projects/{self._project_ref(project)}/merge_requests/{mr_iid}/changes")
 
     # --- Runners API (https://docs.gitlab.com/api/runners/) ---
 
@@ -351,13 +416,13 @@ class GitLabClient:
             page=page,
             per_page=per_page,
         )
-        return self._request("GET", f"/projects/{project}/runners", params)
+        return self._request("GET", f"/projects/{self._project_ref(project)}/runners", params)
 
     def assign_runner_to_project(self, *, project: str, runner_id: int) -> Any:
-        return self._request_form("POST", f"/projects/{project}/runners", data={"runner_id": runner_id})
+        return self._request_form("POST", f"/projects/{self._project_ref(project)}/runners", data={"runner_id": runner_id})
 
     def unassign_runner_from_project(self, *, project: str, runner_id: int) -> Any:
-        return self._request("DELETE", f"/projects/{project}/runners/{runner_id}")
+        return self._request("DELETE", f"/projects/{self._project_ref(project)}/runners/{runner_id}")
 
     def list_group_runners(
         self,
@@ -430,7 +495,7 @@ class GitLabClient:
         return self._post_without_body("/runners/reset_registration_token")
 
     def reset_project_runner_registration_token(self, *, project: str) -> Any:
-        return self._post_without_body(f"/projects/{project}/runners/reset_registration_token")
+        return self._post_without_body(f"/projects/{self._project_ref(project)}/runners/reset_registration_token")
 
     def reset_group_runner_registration_token(self, *, group_id: int) -> Any:
         return self._post_without_body(f"/groups/{group_id}/runners/reset_registration_token")
