@@ -6,19 +6,19 @@ GitLab 16.x용 **Read-only** FastMCP 서버. 프로젝트·MR·파이프라인·
 
 모든 tool은 GitLab REST API `GET`만 사용합니다.
 
-| Tool | 설명 |
-|------|------|
-| `list_projects` | 토큰으로 접근 가능한 프로젝트 목록 (`search`, `membership`, `owned`, 페이징) |
-| `get_project` | 프로젝트 상세 (`project_id` 또는 URL 인코딩된 `project_path`) |
-| `list_merge_requests` | 프로젝트 MR 목록 (`state`, 브랜치, `labels`, `merged_after`/`merged_before`, 페이징) |
-| `get_merge_request` | 단일 MR 상세 (`project`, `mr_iid`) |
-| `list_pipelines` | 파이프라인 목록 (`ref`, `status`, 페이징) |
-| `get_pipeline` | 단일 파이프라인 상세 (`project`, `pipeline_id`) |
-| `list_commits` | 커밋 이력 (`ref_name`, `since`/`until`, `path`, `with_stats`, 페이징) |
-| `get_commit` | 단일 커밋 상세 (`project`, `sha`, 선택 `stats`) |
-| `compare_commits` | 두 ref(브랜치/태그/SHA) 비교 (`from_ref`, `to_ref`, 선택 `straight`) |
-| `summarize_bugfix_contribution` | 기간 내 bugfix 추정 커밋으로 기여자·컴포넌트 요약 (키워드·경로 규칙 옵션) |
-| `generate_release_notes` | **기간 내 커밋** 기준 고객용 릴리즈 노트 마크다운 초안 (`since`, `until`, 선택 `ref_name`, 카테고리/merge 커밋 제외 옵션) |
+| Tool | 파라미터 | 설명 |
+|------|----------|------|
+| `list_projects` | `search`, `membership`, `owned`, `page`, `per_page` | 토큰으로 접근 가능한 프로젝트 목록 |
+| `get_project` | `project_id`, `project_path` (둘 중 하나) | 프로젝트 상세; `project_path`는 URL 인코딩 경로·`path_with_namespace`·동일 호스트 웹 URL |
+| `list_merge_requests` | `project`, `state`, `source_branch`, `target_branch`, `labels`, `merged_after`, `merged_before`, `page`, `per_page` | 프로젝트 MR 목록 |
+| `get_merge_request` | `project`, `mr_iid` | 단일 MR 상세 |
+| `list_pipelines` | `project`, `ref`, `status`, `page`, `per_page` | 파이프라인 목록 |
+| `get_pipeline` | `project`, `pipeline_id` | 단일 파이프라인 상세 |
+| `list_commits` | `project`, `ref_name`, `since`, `until`, `path`, `with_stats`, `page`, `per_page` | 커밋 이력 |
+| `get_commit` | `project`, `sha`, `stats` | 단일 커밋 상세 |
+| `compare_commits` | `project`, `from_ref`, `to_ref`, `straight` | 두 ref(브랜치/태그/SHA) 비교 |
+| `summarize_bugfix_contribution` | `project`, `since`, `until`, `branch`, `bug_keywords`, `component_path_rules`, `top_n` | 기간 내 bugfix 추정 커밋으로 기여자·컴포넌트 요약 |
+| `generate_release_notes` | `project`, `since`, `until`, `ref_name`, `categories`, `audience`, `max_items_per_category`, `max_commits_to_scan`, `include_merge_commits` | **기간 내 커밋** 기준 고객용 릴리즈 노트 마크다운 초안 |
 
 ## Requirements
 - Python 3.11+
