@@ -125,6 +125,23 @@ def test_get_pipeline_validation_error() -> None:
     assert result["error"]["type"] == "validation_error"
 
 
+def test_get_job_trace_success(fake_client: SimpleNamespace) -> None:
+    expected = "Running with gitlab-runner...\n$ echo hi\nhi\n"
+    fake_client.get_job_trace = lambda **_: expected
+
+    result = server.get_job_trace(project="group%2Frepo", job_id=555)
+
+    assert result["ok"] is True
+    assert result["data"] == expected
+
+
+def test_get_job_trace_validation_error() -> None:
+    result = server.get_job_trace(project="group%2Frepo", job_id=0)
+
+    assert result["ok"] is False
+    assert result["error"]["type"] == "validation_error"
+
+
 def test_list_commits_success(fake_client: SimpleNamespace) -> None:
     expected = [{"id": "abc1234", "title": "fix: bug"}]
     fake_client.list_commits = lambda **_: expected

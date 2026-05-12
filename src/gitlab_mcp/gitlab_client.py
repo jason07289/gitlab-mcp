@@ -126,6 +126,18 @@ class GitLabClient:
             return None
         return response.json()
 
+    def _parse_text_response(self, response: httpx.Response, path: str) -> str:
+        if response.status_code >= 400:
+            message = f"GitLab API error {response.status_code} for {path}: {response.text}"
+            if response.status_code == 404 and path.startswith("/projects/"):
+                message += (
+                    " Hint: Numeric project id is per-instance (use the id from this GitLab's UI "
+                    "or list_projects search). For path, use exact path_with_namespace, or paste "
+                    "the project web URL. Private projects without access often return 404."
+                )
+            raise GitLabClientError(message)
+        return response.text
+
     def _request(self, method: str, path: str, params: dict[str, Any] | None = None) -> Any:
         response = self._client.request(method, path, params=params)
         return self._parse_response(response, path)
@@ -226,6 +238,13 @@ class GitLabClient:
 
     def get_pipeline(self, *, project: str, pipeline_id: int) -> Any:
         return self._request("GET", f"/projects/{self._project_ref(project)}/pipelines/{pipeline_id}")
+
+    def get_job_trace(self, *, project: str, job_id: int) -> str:
+        """Plain-text CI job log (GET /projects/:id/jobs/:job_id/trace)."""
+        ref = self._project_ref(project)
+        path = f"/projects/{ref}/jobs/{job_id}/trace"
+        response = self._client.request("GET", path)
+        return self._parse_text_response(response, path)
 
     def list_commits(
         self,

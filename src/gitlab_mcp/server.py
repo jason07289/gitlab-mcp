@@ -15,6 +15,7 @@ from gitlab_mcp.schemas import (
     CreateRunnerWithRegistrationTokenInput,
     GenerateReleaseNotesInput,
     GetCommitInput,
+    GetJobTraceInput,
     GetMergeRequestInput,
     GetPipelineInput,
     GetProjectInput,
@@ -233,6 +234,18 @@ def get_pipeline(project: str, pipeline_id: int) -> dict[str, Any]:
     try:
         params = GetPipelineInput(project=project, pipeline_id=pipeline_id)
         return _ok(client.get_pipeline(project=params.project, pipeline_id=params.pipeline_id))
+    except ValidationError as exc:
+        return _error(str(exc), error_type="validation_error")
+    except GitLabClientError as exc:
+        return _error(str(exc), error_type="gitlab_api_error")
+
+
+@mcp.tool()
+def get_job_trace(project: str, job_id: int) -> dict[str, Any]:
+    """Get plain-text CI job log (trace) for a project job (GET /projects/:id/jobs/:job_id/trace)."""
+    try:
+        params = GetJobTraceInput(project=project, job_id=job_id)
+        return _ok(client.get_job_trace(project=params.project, job_id=params.job_id))
     except ValidationError as exc:
         return _error(str(exc), error_type="validation_error")
     except GitLabClientError as exc:

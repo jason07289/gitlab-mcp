@@ -53,6 +53,10 @@ class GetPipelineInput(ProjectRefInput):
     pipeline_id: int = Field(ge=1)
 
 
+class GetJobTraceInput(ProjectRefInput):
+    job_id: int = Field(ge=1, description="Numeric job id (not job name).")
+
+
 class ListCommitsInput(ProjectRefInput, PaginationInput):
     ref_name: str | None = None
     since: str | None = None
