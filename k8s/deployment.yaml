@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitlab-mcp
+  namespace: mcp
+  labels:
+    app: gitlab-mcp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gitlab-mcp
+  template:
+    metadata:
+      labels:
+        app: gitlab-mcp
+    spec:
+      containers:
+        - name: gitlab-mcp
+          # 빌드한 이미지를 레지스트리에 푸시한 뒤 아래를 실제 이미지로 바꾸세요.
+          # 예: ghcr.io/your-org/gitlab-mcp:latest
+          image: gitlab-mcp:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 9090
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: gitlab-mcp-config
+            - secretRef:
+                name: gitlab-mcp-secret
+          readinessProbe:
+            tcpSocket:
+              port: 9090
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 9090
+            initialDelaySeconds: 15
+            periodSeconds: 20

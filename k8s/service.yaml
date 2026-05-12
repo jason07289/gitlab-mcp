@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitlab-mcp
+  namespace: mcp
+  labels:
+    app: gitlab-mcp
+spec:
+  type: ClusterIP
+  selector:
+    app: gitlab-mcp
+  ports:
+    - name: http
+      port: 9090
+      targetPort: http
+      protocol: TCP

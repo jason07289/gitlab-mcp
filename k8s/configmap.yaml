@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gitlab-mcp-config
+  namespace: mcp
+  labels:
+    app: gitlab-mcp
+data:
+  MCP_TRANSPORT: "http"
+  MCP_HOST: "0.0.0.0"
+  MCP_PORT: "9090"
+  GITLAB_BASE_URL: "http://211.197.235.102/gitlab"
+  GITLAB_TIMEOUT_SECONDS: "15"
+  GITLAB_DEFAULT_PER_PAGE: "20"
+  GITLAB_MAX_PER_PAGE: "100"
